@@ -75,13 +75,23 @@ class _SeriesScreenState extends State<SeriesScreen> {
             Row(
               children: [
                 // Genre filter button
-                Consumer<GenreProvider>(
-                  builder: (context, genreProvider, child) {
+                Consumer2<SeriesProvider, GenreProvider>(
+                  builder: (context, seriesProvider, genreProvider, child) {
+                    final selectedGenre = genreProvider.genres
+                        .firstWhereOrNull(
+                          (g) => g.id == seriesProvider.selectedGenreId,
+                        );
                     return ElevatedButton(
                       onPressed: () {
                         showModalBottomSheet(
                           context: context,
-                          builder: (context) => const GenreSelector(),
+                          builder: (context) => GenreSelector(
+                            selectedGenreId: seriesProvider.selectedGenreId,
+                            onGenreSelected: (genreId) {
+                              genreProvider.selectGenre(genreId);
+                              seriesProvider.selectGenre(genreId);
+                            },
+                          ),
                           shape: const RoundedRectangleBorder(
                             borderRadius: BorderRadius.vertical(
                               top: Radius.circular(20),
@@ -93,7 +103,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            genreProvider.selectedGenre?.title ?? 'ژانرها',
+                            selectedGenre?.title ?? 'ژانرها',
                             style: GoogleFonts.vazirmatn(),
                           ),
                           const Icon(Icons.arrow_drop_down),

@@ -2,10 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../providers/genre_provider.dart';
-import '../providers/movie_provider.dart';
 
 class GenreSelector extends StatefulWidget {
-  const GenreSelector({super.key});
+  final int selectedGenreId;
+  final ValueChanged<int> onGenreSelected;
+
+  const GenreSelector({
+    super.key,
+    required this.selectedGenreId,
+    required this.onGenreSelected,
+  });
 
   @override
   State<GenreSelector> createState() => _GenreSelectorState();
@@ -62,24 +68,19 @@ class _GenreSelectorState extends State<GenreSelector> {
               // All Genres option
               GestureDetector(
                 onTap: () {
-                  genreProvider.selectGenre(0);
-                  final movieProvider = Provider.of<MovieProvider>(
-                    context,
-                    listen: false,
-                  );
-                  movieProvider.selectGenre(0);
+                  widget.onGenreSelected(0);
                   Navigator.of(context).pop();
                 },
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   margin: const EdgeInsets.only(bottom: 8),
                   decoration: BoxDecoration(
-                    color: genreProvider.selectedGenreId == 0
+                    color: widget.selectedGenreId == 0
                         ? Theme.of(context).colorScheme.primary
                         : Theme.of(context).cardColor,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: genreProvider.selectedGenreId == 0
+                      color: widget.selectedGenreId == 0
                           ? Theme.of(context).colorScheme.primary
                           : Theme.of(context).dividerColor,
                     ),
@@ -87,10 +88,10 @@ class _GenreSelectorState extends State<GenreSelector> {
                   child: Row(
                     children: [
                       Icon(
-                        genreProvider.selectedGenreId == 0
+                        widget.selectedGenreId == 0
                             ? Icons.check_circle
                             : Icons.circle_outlined,
-                        color: genreProvider.selectedGenreId == 0
+                        color: widget.selectedGenreId == 0
                             ? Colors.white
                             : Theme.of(context).iconTheme.color,
                       ),
@@ -98,10 +99,10 @@ class _GenreSelectorState extends State<GenreSelector> {
                       Text(
                         'همه ژانرها',
                         style: GoogleFonts.vazirmatn(
-                          color: genreProvider.selectedGenreId == 0
+                          color: widget.selectedGenreId == 0
                               ? Colors.white
                               : Theme.of(context).textTheme.bodyMedium?.color,
-                          fontWeight: genreProvider.selectedGenreId == 0
+                          fontWeight: widget.selectedGenreId == 0
                               ? FontWeight.bold
                               : FontWeight.normal,
                         ),
@@ -147,16 +148,11 @@ class _GenreSelectorState extends State<GenreSelector> {
                     itemBuilder: (context, index) {
                       final genre = genreProvider.genres[index];
                       final isSelected =
-                          genre.id == genreProvider.selectedGenreId;
+                          genre.id == widget.selectedGenreId;
 
                       return GestureDetector(
                         onTap: () {
-                          genreProvider.selectGenre(genre.id);
-                          final movieProvider = Provider.of<MovieProvider>(
-                            context,
-                            listen: false,
-                          );
-                          movieProvider.selectGenre(genre.id);
+                          widget.onGenreSelected(genre.id);
                           Navigator.of(context).pop();
                         },
                         child: Container(

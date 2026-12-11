@@ -20,13 +20,65 @@ class CountriesScreen extends StatefulWidget {
 class _CountriesScreenState extends State<CountriesScreen> {
   CountryModel? _selectedCountry;
   String _searchQuery = '';
+  final ScrollController _mediaScrollController = ScrollController();
+
+  CountryMediaProvider? _mediaProvider;
 
   @override
   void initState() {
     super.initState();
+    _mediaScrollController.addListener(_mediaScrollListener);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final mediaProvider = Provider.of<CountryMediaProvider>(
+        context,
+        listen: false,
+      );
+      _mediaProvider = mediaProvider;
+      mediaProvider.addListener(_mediaListener);
+      // Load country list once (outside build) so the screen is not empty.
       Provider.of<CountriesProvider>(context, listen: false).loadCountries();
     });
+  }
+
+  @override
+  void dispose() {
+    _mediaProvider?.removeListener(_mediaListener);
+    _mediaScrollController.removeListener(_mediaScrollListener);
+    _mediaScrollController.dispose();
+    super.dispose();
+  }
+
+  /// Runs outside build. Loads more only when the list fills less
+  /// than the viewport and no automatic load is already running.
+  void _mediaListener() {
+    final provider = _mediaProvider;
+    if (provider == null) return;
+    if (provider.isLoading || provider.isLoadingMore) return;
+    if (!provider.hasMore) return;
+    if (provider.loadMoreError != null) return;
+    if (provider.mediaItems.isEmpty) return;
+    if (!_mediaScrollController.hasClients) return;
+    final position = _mediaScrollController.position;
+    if (position.maxScrollExtent <= 0) {
+      provider.loadMore();
+    }
+  }
+
+  void _mediaScrollListener() {
+    if (!_mediaScrollController.hasClients) return;
+    final position = _mediaScrollController.position;
+    // Also fires when the content fits the screen (maxScrollExtent == 0).
+    if (position.pixels >= position.maxScrollExtent - 400) {
+      if (_selectedCountry != null) {
+        final provider = _mediaProvider;
+        if (provider != null &&
+            provider.loadMoreError == null &&
+            !provider.isLoadingMore) {
+          provider.loadMore();
+        }
+      }
+    }
   }
 
   @override
@@ -400,16 +452,53 @@ class _CountriesScreenState extends State<CountriesScreen> {
                 .toInt();
 
         final count = crossAxisCount.clamp(1, 5);
+        final mediaProvider = Provider.of<CountryMediaProvider>(
+          context,
+          listen: false,
+        );
+        final hasLoadMoreError = mediaProvider.loadMoreError != null;
+        final showLoader =
+            !hasLoadMoreError &&
+            (mediaProvider.hasMore || mediaProvider.isLoadingMore);
 
         return GridView.builder(
+          controller: _mediaScrollController,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: count,
             childAspectRatio: 0.68,
             crossAxisSpacing: 20,
             mainAxisSpacing: 20,
           ),
-          itemCount: posters.length,
+          itemCount:
+              posters.length +
+              (showLoader ? 1 : 0) +
+              (hasLoadMoreError ? 1 : 0),
           itemBuilder: (context, index) {
+            // Loading or error sentinel at the end of the list.
+            if (index >= posters.length) {
+              if (mediaProvider.loadMoreError != null) {
+                return Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'بارگذاری صفحه بعد ناموفق بود',
+                        style: GoogleFonts.vazirmatn(),
+                      ),
+                      const SizedBox(height: 8),
+                      ElevatedButton(
+                        onPressed: mediaProvider.retryLoadMore,
+                        child: Text(
+                          'تلاش مجدد',
+                          style: GoogleFonts.vazirmatn(),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }
+              return const Center(child: CircularProgressIndicator());
+            }
             final poster = posters[index];
             final mediaItem = poster.toMediaItem();
             return MediaCard(
